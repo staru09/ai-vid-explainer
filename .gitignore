@@ -1,0 +1,7 @@
+.env
+output/
+api/jobs.db
+api/.venv/
+__pycache__/
+ai-vid-explainer/
+
