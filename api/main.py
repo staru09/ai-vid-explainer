@@ -1,10 +1,10 @@
 import threading
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, StringConstraints
 
 import pipeline
 
@@ -18,14 +18,19 @@ class JobIn(BaseModel):
     url: HttpUrl
     minutes: int = Field(ge=1, le=5)
     llm: Literal["anthropic", "openai"]
+    style: Literal["whiteboard", "manim"] = "whiteboard"
+
+
+class RenameIn(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 @app.post("/jobs")
 def create_job(job: JobIn):
     job_id = uuid.uuid4().hex[:12]
-    pipeline.create_job(job_id, str(job.url), job.minutes, job.llm)
+    pipeline.create_job(job_id, str(job.url), job.minutes, job.llm, job.style)
     # ponytail: one thread per job, add a queue if concurrent renders matter
-    threading.Thread(target=pipeline.run, args=(job_id, str(job.url), job.minutes, job.llm), daemon=True).start()
+    threading.Thread(target=pipeline.run, args=(job_id, str(job.url), job.minutes, job.llm, job.style), daemon=True).start()
     return {"id": job_id}
 
 
@@ -40,3 +45,11 @@ def get_job(job_id: str):
     if not job:
         raise HTTPException(404, "job not found")
     return job
+
+
+@app.patch("/jobs/{job_id}")
+def rename_job(job_id: str, body: RenameIn):
+    if not pipeline.get_job(job_id):
+        raise HTTPException(404, "job not found")
+    pipeline.update_job(job_id, title=body.title)
+    return pipeline.get_job(job_id)

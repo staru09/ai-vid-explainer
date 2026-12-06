@@ -1,4 +1,5 @@
 """Offline self-check: uv run python test_pipeline.py [out.mp4] (no API keys needed)."""
+import subprocess
 import sys
 import tempfile
 import wave
@@ -8,6 +9,7 @@ import cv2
 import numpy as np
 from playwright.sync_api import sync_playwright
 
+import manim_render
 import pipeline
 import render
 
@@ -31,6 +33,19 @@ assert pipeline.pdf_url("https://arxiv.org/abs/1706.03762v7") == "https://arxiv.
 assert pipeline.pdf_url("https://arxiv.org/pdf/1706.03762.pdf") == "https://arxiv.org/pdf/1706.03762"
 assert pipeline.pdf_url("https://x.org/a.pdf") == "https://x.org/a.pdf"
 assert pipeline.budget(1) == (150, 3) and pipeline.budget(5) == (750, 15)
+
+# rename: PATCH /jobs/{id} trims and stores the title, rejects blanks and unknown ids (on a throwaway database)
+with tempfile.TemporaryDirectory() as d:
+    real_db, pipeline.DB = pipeline.DB, Path(d) / "jobs.db"
+    from fastapi.testclient import TestClient
+    import main
+    api = TestClient(main.app)
+    pipeline.create_job("j1", "https://x.org/a.pdf", 1, "openai")
+    assert api.patch("/jobs/j1", json={"title": "  My video  "}).json()["title"] == "My video"
+    assert api.get("/jobs/j1").json()["title"] == "My video"
+    assert api.patch("/jobs/j1", json={"title": "   "}).status_code == 422
+    assert api.patch("/jobs/nope", json={"title": "x"}).status_code == 404
+    pipeline.DB = real_db
 
 # image reveal: colourful doodle -> every inked tile, in a walk that starts on ink
 doodle = np.full((320, 480, 3), 255, np.uint8)
@@ -73,4 +88,34 @@ with tempfile.TemporaryDirectory() as d:
     cap.release()  # Windows can't delete the temp dir while the file is open
     sat = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)[..., 1]
     assert ok and (sat > 80).mean() > 0.01, "expected coloured fills on the board"
+
+# manim style: LLM code renders in the sandbox, a scene that overruns gets one retry with its error, then falls back
+# to narration cards, and the joined video is frame-exact against the audio (skipped without Docker + image)
+if subprocess.run(["docker", "image", "inspect", manim_render.IMAGE], capture_output=True).returncode == 0:
+    GOOD = "from base import *\n\nclass Main(Base):\n    def body(self):\n        c = Circle(color=BLUE)\n" \
+           "        self.beat(Create(c))\n        self.beat(c.animate.shift(RIGHT * 2))\n"
+    BAD = "from base import *\n\nclass Main(Base):\n    def body(self):\n        self.play(Wait(run_time=9))\n"
+    asks = []
+
+    def fake_ask(system, user, schema):
+        asks.append(user)
+        return {"code": GOOD if 'heading "Good"' in user else BAD}
+
+    with tempfile.TemporaryDirectory() as d:
+        wav = Path(d) / "a.wav"
+        with wave.open(str(wav), "wb") as wf:
+            wf.setparams((1, 2, 24000, 0, "NONE", ""))
+            wf.writeframes(b"\0" * 2 * int(24000 * 5.4))
+        out = Path(d) / "m.mp4"
+        cards = manim_render.render_video([("Good", ["one", "two"], [1.0, 1.0], 0.7), ("Bad", ["three", "four"], [1.0, 1.0], 0.7)],
+                                          "Test", wav, out, fake_ask, "pb-selfcheck")
+        assert cards == [1], cards
+        assert any("longer than its narration" in a for a in asks), "the retry must carry the render error"
+        cap, n = cv2.VideoCapture(str(out)), 0
+        while cap.read()[0]:
+            n += 1
+        cap.release()
+        assert n == round(5.4 * manim_render.FPS), f"video must match the audio frame for frame, got {n}"
+else:
+    print(f"skipped manim check: docker image {manim_render.IMAGE} not available")
 print("ok")

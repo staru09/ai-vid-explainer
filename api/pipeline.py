@@ -14,6 +14,7 @@ import httpx
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
+import manim_render
 import render
 
 ROOT = Path(__file__).parent.parent
@@ -43,13 +44,18 @@ def db():
 def init_db():
     with db() as c:
         c.execute("""CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, created_at REAL, url TEXT, minutes INT,
-                     llm TEXT, status TEXT, step TEXT, progress REAL, title TEXT, error TEXT)""")
+                     llm TEXT, status TEXT, step TEXT, progress REAL, title TEXT, error TEXT, style TEXT DEFAULT 'whiteboard')""")
+        try:
+            c.execute("ALTER TABLE jobs ADD COLUMN style TEXT DEFAULT 'whiteboard'")  # databases from before styles
+        except sqlite3.OperationalError:
+            pass
         c.execute("UPDATE jobs SET status='error', error='interrupted (server restarted)' WHERE status IN ('queued','running')")
 
 
-def create_job(job_id, url, minutes, llm):
+def create_job(job_id, url, minutes, llm, style="whiteboard"):
     with db() as c:
-        c.execute("INSERT INTO jobs VALUES (?,?,?,?,?,'queued','Queued',0,NULL,NULL)", (job_id, time.time(), url, minutes, llm))
+        c.execute("INSERT INTO jobs (id, created_at, url, minutes, llm, status, step, progress, style) "
+                  "VALUES (?,?,?,?,?,'queued','Queued',0,?)", (job_id, time.time(), url, minutes, llm, style))
 
 
 def update_job(job_id, **fields):
@@ -194,10 +200,10 @@ ICONS: """ + ", ".join(ICONS) + """
 Headings are at most 5 words. The title names the paper's idea in plain words."""
 
 
-def prompt(text, minutes):
+def prompt(text, minutes, images=True):
     words, n = budget(minutes)
     images = (f"Use kind \"image\" for at most {n // 4} scenes; all others are board."
-              if os.getenv("OPENAI_API_KEY") else "Use only kind \"board\".")
+              if images and os.getenv("OPENAI_API_KEY") else "Use only kind \"board\".")
     return f"""Write exactly {n} scenes with about {words} words of narration in total (about {words // n} per scene).
 {images}
 
@@ -206,15 +212,15 @@ def prompt(text, minutes):
 </paper>"""
 
 
-def script(text, minutes, llm):
-    p = prompt(text, minutes)
+def ask(llm, system, user, schema):
+    """One structured-output call: returns the JSON object that matches schema."""
     if llm == "anthropic":
         from anthropic import Anthropic
         # adaptive thinking is always on for this model; streaming because the output is long
         with Anthropic().beta.messages.stream(
-                model=ANTHROPIC_MODEL, max_tokens=64000, system=SYSTEM,
-                messages=[{"role": "user", "content": p}],
-                output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
+                model=ANTHROPIC_MODEL, max_tokens=64000, system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={"effort": "high", "format": {"type": "json_schema", "schema": schema}},
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default") as stream:
             msg = stream.get_final_message()
         if msg.stop_reason != "end_turn":
@@ -222,9 +228,13 @@ def script(text, minutes, llm):
         return json.loads(next(b.text for b in msg.content if b.type == "text"))
     from openai import OpenAI
     r = OpenAI().chat.completions.create(
-        model=OPENAI_MODEL, messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": p}],
-        response_format={"type": "json_schema", "json_schema": {"name": "script", "strict": True, "schema": SCHEMA}})
+        model=OPENAI_MODEL, messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        response_format={"type": "json_schema", "json_schema": {"name": "out", "strict": True, "schema": schema}})
     return json.loads(r.choices[0].message.content)
+
+
+def script(text, minutes, llm, images=True):
+    return ask(llm, SYSTEM, prompt(text, minutes, images), SCHEMA)
 
 # ---------- voice + visuals ----------
 
@@ -262,7 +272,7 @@ def image(prompt_text):
 
 # ---------- job ----------
 
-def run(job_id, url, minutes, llm):
+def run(job_id, url, minutes, llm, style="whiteboard"):
     out = OUT / job_id
     out.mkdir(parents=True, exist_ok=True)
     try:
@@ -271,7 +281,7 @@ def run(job_id, url, minutes, llm):
         if len(text.strip()) < 500:
             raise ValueError("Could not extract text from this PDF (scanned?)")
         update_job(job_id, step="Writing script", progress=0.08)
-        s = script(text, minutes, llm)
+        s = script(text, minutes, llm, images=style == "whiteboard")
         update_job(job_id, title=s["title"])
         (out / "script.json").write_text(json.dumps(s, indent=2))
         scenes, clips, n = [], [], len(s["scenes"])
@@ -285,15 +295,24 @@ def run(job_id, url, minutes, llm):
                 gap = SCENE_GAP_S if k == len(beats) - 1 else BEAT_GAP_S
                 clips.append((wav, gap))
                 durs.append(wav_seconds(wav) + gap)
-            if sc["kind"] == "image" and sc["image_prompt"] and os.getenv("OPENAI_API_KEY"):
+            if style == "manim":
+                visual = beats
+            elif sc["kind"] == "image" and sc["image_prompt"] and os.getenv("OPENAI_API_KEY"):
                 visual = ("image", image(sc["image_prompt"]))
             else:
                 visual = ("board", sc["elements"])
             # the scene gap is the tail: pan happens in silence
             scenes.append((sc["heading"], visual, durs[:-1] + [durs[-1] - SCENE_GAP_S], SCENE_GAP_S))
         concat_wavs(clips, out / "audio.wav")
-        render.render_video(scenes, out / "audio.wav", out / "video.mp4", progress=lambda i, k: update_job(
-            job_id, step=f"Rendering scene {i + 1}/{k}", progress=0.6 + 0.4 * i / k))
+        if style == "manim":
+            cards = manim_render.render_video(
+                scenes, s["title"], out / "audio.wav", out / "video.mp4", lambda *a: ask(llm, *a), f"pb-{job_id}",
+                progress=lambda i, k: update_job(job_id, step=f"Coding + rendering Manim scenes {i}/{k}", progress=0.6 + 0.4 * i / k))
+            if cards:
+                print(f"{job_id}: scenes {[i + 1 for i in cards]} fell back to narration cards")
+        else:
+            render.render_video(scenes, out / "audio.wav", out / "video.mp4", progress=lambda i, k: update_job(
+                job_id, step=f"Rendering scene {i + 1}/{k}", progress=0.6 + 0.4 * i / k))
         update_job(job_id, status="done", step="Done", progress=1.0)
     except Exception as e:
         traceback.print_exc()
