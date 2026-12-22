@@ -29,7 +29,8 @@ IMAGE_MODEL = "gpt-image-1"
 TTS_URL = "https://api.smallest.ai/waves/v1/tts"
 TTS_MODEL, VOICE = "lightning_v3.1", "magnus"
 MAX_PDF_BYTES = 30 * 1024 * 1024
-MAX_PAPER_CHARS = 100_000  # ponytail: plain truncation, add section-aware chunking for very long papers
+MAX_PAPER_CHARS = 100_000  # ponytail: cap raw extract; keep_sections then drops everything but the core parts
+MAX_SECTION_CHARS = 24_000  # enough for intro + related work + method + results
 WPM = 150
 BEAT_GAP_S = 0.15  # breath between beats of a scene
 SCENE_GAP_S = 0.7  # silence after each scene, covers the camera pan
@@ -106,7 +107,53 @@ def fetch_pdf(url):
 
 
 def extract(pdf):
-    return "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf)).pages)[:MAX_PAPER_CHARS]
+    parts = []
+    for page in PdfReader(io.BytesIO(pdf)).pages:
+        text = page.extract_text() or ""
+        parts.append(text)
+        if re.search(r"(?im)^\s*(references|bibliography)\s*$", text):
+            break  # skip appendices after the reference list
+        if sum(len(p) for p in parts) >= MAX_PAPER_CHARS:
+            break
+    return "\n".join(parts)[:MAX_PAPER_CHARS]
+
+
+HEADING = re.compile(
+    r"^\s*(?:\d+(?:\.\d+)*\.?\s+|appendix\s+[a-z0-9]+[:.\s]+)?"
+    r"(abstract|introduction|related work|related works|background|prior work|literature review|"
+    r"method|methods|methodology|approach|our approach|model|architecture|proposed method|"
+    r"results|experiments|experimental results|evaluation|findings|"
+    r"discussion|conclusion|conclusions|references|bibliography|acknowledgements?|appendix)\s*:?\s*$",
+    re.I,
+)
+KEEP_HEADING = re.compile(
+    r"abstract|introduction|related work|related works|background|prior work|literature review|"
+    r"method|methods|methodology|approach|our approach|model|architecture|proposed method|"
+    r"results|experiments|experimental results|evaluation|findings",
+    re.I,
+)
+
+
+def keep_sections(text):
+    """Keep abstract plus introduction, related work, methodology and results. Drop the rest."""
+    lines = text.splitlines()
+    blocks, current, buf = [], "preamble", []
+    for line in lines:
+        m = HEADING.match(line)
+        if m:
+            blocks.append((current, "\n".join(buf).strip()))
+            current, buf = m.group(1).lower(), [line]
+        else:
+            buf.append(line)
+    blocks.append((current, "\n".join(buf).strip()))
+    kept = [body for name, body in blocks if body and (name == "preamble" or KEEP_HEADING.fullmatch(name))]
+    # preamble is title/authors; keep it short
+    if kept and blocks and blocks[0][0] == "preamble":
+        kept[0] = "\n".join(kept[0].splitlines()[:12])
+    out = "\n\n".join(kept).strip()
+    if not any(KEEP_HEADING.fullmatch(name) for name, body in blocks if body):
+        out = text[:MAX_SECTION_CHARS]  # ponytail: headings missing or PDF text ran together
+    return out[:MAX_SECTION_CHARS]
 
 # ---------- script ----------
 
@@ -245,10 +292,11 @@ def prompt(text, seconds, images=True):
     return f"""Write exactly {n} scenes with about {words} words of narration in total (about {words // n} per scene).
 The video is {seconds} seconds. Keep it tight.
 {images}
+Base the video only on this explainer document. Do not add claims that are not in it.
 
-<paper>
+<explainer>
 {text}
-</paper>"""
+</explainer>"""
 
 
 def ask(llm, system, user, schema):
@@ -276,6 +324,40 @@ def script(text, seconds, llm, style="whiteboard"):
     if style == "infographic":
         return ask(llm, INFO_SYSTEM, prompt(text, seconds, images=False), SCHEMA)
     return ask(llm, SYSTEM, prompt(text, seconds, images=style == "whiteboard"), SCHEMA)
+
+
+EXPLAIN_SYSTEM = """You explain a research paper to a smart reader who is not a specialist.
+Use only the provided sections: abstract, introduction, related work, methodology and results.
+Write about two pages, around 1000 words, in very simple language.
+- Short sentences. Everyday words. Explain every technical term the first time you use it.
+- Cover, in order: the problem, what earlier work did, how this method works, and the main results with real numbers from the text.
+- Be faithful. Never invent results, numbers or claims. If a section is missing, say so in one sentence and continue.
+- No markdown headings beyond a title line, no citations, no equations, no bullet lists of more than three items.
+Return only the explainer document."""
+
+
+def ask_text(llm, system, user):
+    """One plain-text completion."""
+    if llm == "anthropic":
+        from anthropic import Anthropic
+        with Anthropic().messages.stream(
+                model=ANTHROPIC_MODEL, max_tokens=4000, system=system,
+                messages=[{"role": "user", "content": user}]) as stream:
+            msg = stream.get_final_message()
+        if msg.stop_reason != "end_turn":
+            raise RuntimeError(f"Claude stopped early: {msg.stop_reason}")
+        return next(b.text for b in msg.content if b.type == "text")
+    from openai import OpenAI
+    r = OpenAI().chat.completions.create(
+        model=OPENAI_MODEL, messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
+    return r.choices[0].message.content
+
+
+def explain(sections, llm):
+    doc = ask_text(llm, EXPLAIN_SYSTEM, f"Write the two-page explainer from these paper sections.\n\n{sections}")
+    if len(doc.strip()) < 400:
+        raise ValueError("Explainer document was too short")
+    return doc.strip()
 
 # ---------- voice + visuals ----------
 
@@ -321,8 +403,14 @@ def run(job_id, url, seconds, llm, style="whiteboard"):
         text = extract(fetch_pdf(pdf_url(url)))
         if len(text.strip()) < 500:
             raise ValueError("Could not extract text from this PDF (scanned?)")
-        update_job(job_id, step="Writing script", progress=0.08)
-        s = script(text, seconds, llm, style)
+        update_job(job_id, step="Reading key sections", progress=0.05)
+        sections = keep_sections(text)
+        (out / "sections.txt").write_text(sections, encoding="utf-8")
+        update_job(job_id, step="Writing explainer", progress=0.08)
+        explainer = explain(sections, llm)
+        (out / "explainer.md").write_text(explainer, encoding="utf-8")
+        update_job(job_id, step="Writing script", progress=0.12)
+        s = script(explainer, seconds, llm, style)
         update_job(job_id, title=s["title"])
         (out / "script.json").write_text(json.dumps(s, indent=2))
         scenes, clips, n = [], [], len(s["scenes"])

@@ -35,6 +35,30 @@ assert pipeline.pdf_url("https://x.org/a.pdf") == "https://x.org/a.pdf"
 assert pipeline.budget(15) == (38, 1) and pipeline.budget(30) == (75, 2)
 assert pipeline.budget(90) == (75, 2)  # longer requests clamp to 30s
 
+PAPER = """Title of a paper
+Abstract
+We propose a small model.
+1 Introduction
+The problem is that search is slow.
+2 Related Work
+Earlier systems used giant indexes.
+3 Method
+We hash each document into buckets.
+4 Results
+Accuracy reached 92 percent.
+5 Conclusion
+This should be dropped.
+References
+[1] Someone et al.
+Appendix
+Secret appendix text.
+"""
+kept = pipeline.keep_sections(PAPER)
+assert "search is slow" in kept and "giant indexes" in kept
+assert "hash each document" in kept and "92 percent" in kept
+assert "should be dropped" not in kept and "Secret appendix" not in kept and "[1] Someone" not in kept
+assert "explainer" in pipeline.prompt("plain doc", 30, images=False)
+
 # rename: PATCH /jobs/{id} trims and stores the title, rejects blanks and unknown ids (on a throwaway database)
 with tempfile.TemporaryDirectory() as d:
     real_db, pipeline.DB = pipeline.DB, Path(d) / "jobs.db"

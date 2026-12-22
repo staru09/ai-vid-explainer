@@ -16,7 +16,7 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-- Pipeline: `api/pipeline.py` (fetch → LLM script → smallest.ai TTS per beat → visuals → render).
+- Pipeline: `api/pipeline.py` (fetch → keep intro/related work/method/results → 2-page plain explainer → LLM script from that doc → smallest.ai TTS per beat → visuals → render). Each job writes `output/<job id>/explainer.md`.
 - Renderer: `api/render.py` drives `api/render/board.js` in headless Chromium — [rough.js](https://roughjs.com/) hand-drawn
   strokes and colored hachure fills, [Lucide](https://lucide.dev/) icons, Caveat handwriting — and pipes frames into ffmpeg.
 - Manim style (pick "Style → Manim" on the page): the LLM writes one Manim scene per script scene
