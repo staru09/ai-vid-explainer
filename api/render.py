@@ -9,7 +9,8 @@ import numpy as np
 from playwright.sync_api import sync_playwright
 
 W, H, FPS = 1280, 720, 24
-PAGE = Path(__file__).parent / "render" / "board.html"
+PAGES = {"whiteboard": Path(__file__).parent / "render" / "board.html",
+         "infographic": Path(__file__).parent / "render" / "info.html"}
 TILE = 16  # image reveal tile; divides gpt-image's 1536x1024
 OUTLINE = 90  # darker than this (every channel) is outline ink, traced first
 PAINT = 235  # any channel below this is paint, swept in second
@@ -56,14 +57,14 @@ def payload(heading, visual, beats, tail, pan):
     return scene
 
 
-def open_board(pw):
+def open_board(pw, look="whiteboard"):
     browser = pw.chromium.launch(args=["--allow-file-access-from-files"])  # lets the page load its local font
     page = browser.new_page(viewport={"width": W, "height": H})
-    page.goto(PAGE.as_uri())
+    page.goto(PAGES[look].as_uri())
     return browser, page
 
 
-def render_video(scenes, audio_path, out_path, progress=lambda i, n: None):
+def render_video(scenes, audio_path, out_path, progress=lambda i, n: None, look="whiteboard"):
     """scenes: list of (heading, visual, beat_seconds, tail_seconds); visual is ('board', elements) or ('image', png)."""
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
            "-f", "image2pipe", "-c:v", "mjpeg", "-r", str(FPS), "-i", "-",
@@ -72,7 +73,7 @@ def render_video(scenes, audio_path, out_path, progress=lambda i, n: None):
     written, t = 0, 0.0
     # ponytail: one browser page renders frames serially; shard scenes across pages if render time matters
     with sync_playwright() as pw:
-        browser, page = open_board(pw)
+        browser, page = open_board(pw, look)
         try:
             for i, (heading, visual, beats, tail) in enumerate(scenes):
                 progress(i, len(scenes))

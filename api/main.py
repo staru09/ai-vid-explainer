@@ -16,9 +16,9 @@ app.mount("/output", StaticFiles(directory=pipeline.OUT), name="output")
 
 class JobIn(BaseModel):
     url: HttpUrl
-    minutes: int = Field(ge=1, le=5)
+    seconds: int = Field(ge=15, le=30)
     llm: Literal["anthropic", "openai"]
-    style: Literal["whiteboard", "manim"] = "whiteboard"
+    style: Literal["whiteboard", "manim", "infographic"] = "whiteboard"
 
 
 class RenameIn(BaseModel):
@@ -28,9 +28,9 @@ class RenameIn(BaseModel):
 @app.post("/jobs")
 def create_job(job: JobIn):
     job_id = uuid.uuid4().hex[:12]
-    pipeline.create_job(job_id, str(job.url), job.minutes, job.llm, job.style)
+    pipeline.create_job(job_id, str(job.url), job.seconds, job.llm, job.style)
     # ponytail: one thread per job, add a queue if concurrent renders matter
-    threading.Thread(target=pipeline.run, args=(job_id, str(job.url), job.minutes, job.llm, job.style), daemon=True).start()
+    threading.Thread(target=pipeline.run, args=(job_id, str(job.url), job.seconds, job.llm, job.style), daemon=True).start()
     return {"id": job_id}
 
 

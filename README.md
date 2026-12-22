@@ -1,6 +1,6 @@
 # Paper → Board
 
-Paste an arXiv / PDF link, pick a length, get a whiteboard explainer MP4 voiced by smallest.ai.
+Paste an arXiv / PDF link, pick a length up to 30 seconds, get a short explainer MP4 voiced by smallest.ai.
 
 ```
 cp .env.example .env            # fill in keys
@@ -23,5 +23,7 @@ npm run dev                     # http://localhost:3000
   (`api/manim_render.py`, base class `api/manim/base.py`), each rendered in Docker with no network, a read-only
   filesystem and CPU/memory/time limits. A failed scene gets one retry with its error, then falls back to narration
   cards. Needs Docker and `docker pull manimcommunity/manim:v0.22.1`.
+- Infographic style (pick "Style → Animated infographic"): same Chromium renderer as the whiteboard, with clean bars,
+  counting numbers and icons (`api/render/info.js`). No image generation and no Docker, so it stays on the fast path.
 - Jobs/history: `api/jobs.db` (SQLite). Videos: `output/<job id>/video.mp4`.
 - Backend on another port: `API_URL=http://localhost:8010 npm run dev`.

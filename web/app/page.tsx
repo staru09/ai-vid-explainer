@@ -7,9 +7,9 @@ type Job = {
   id: string;
   created_at: number;
   url: string;
-  minutes: number;
+  seconds: number;
   llm: "anthropic" | "openai";
-  style: "whiteboard" | "manim";
+  style: "whiteboard" | "manim" | "infographic";
   status: "queued" | "running" | "done" | "error";
   step: string;
   progress: number;
@@ -18,11 +18,11 @@ type Job = {
 };
 
 const LLMS = { anthropic: "Claude (Anthropic)", openai: "GPT (OpenAI)" };
-const STYLES = { whiteboard: "Whiteboard (hand-drawn)", manim: "Manim (3Blue1Brown-style)" };
+const STYLES = { whiteboard: "Whiteboard (hand-drawn)", manim: "Manim (3Blue1Brown-style)", infographic: "Animated infographic" };
 
 export default function Home() {
   const [url, setUrl] = useState("");
-  const [minutes, setMinutes] = useState(2);
+  const [seconds, setSeconds] = useState(30);
   const [llm, setLlm] = useState<Job["llm"]>("anthropic");
   const [style, setStyle] = useState<Job["style"]>("whiteboard");
   const [job, setJob] = useState<Job | null>(null);
@@ -52,7 +52,7 @@ export default function Home() {
     const r = await fetch("/api/jobs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, minutes, llm, style }),
+      body: JSON.stringify({ url, seconds, llm, style }),
     }).catch(() => null);
     if (!r?.ok) return setError(r ? "Check the link: it must be an arXiv or PDF URL." : "Backend offline. Start the API on :8000.");
     const { id } = await r.json();
@@ -95,10 +95,10 @@ export default function Home() {
   
             <div className="row">
               <div className="field">
-                <label htmlFor="minutes">Runtime</label>
-                <input id="minutes" type="range" min={1} max={5} step={1} value={minutes}
-                  onChange={(e) => setMinutes(+e.target.value)} aria-valuetext={`${minutes} minutes`} />
-                <output htmlFor="minutes" className="readout">0{minutes}:00 MIN</output>
+                <label htmlFor="seconds">Runtime</label>
+                <input id="seconds" type="range" min={15} max={30} step={5} value={seconds}
+                  onChange={(e) => setSeconds(+e.target.value)} aria-valuetext={`${seconds} seconds`} />
+                <output htmlFor="seconds" className="readout">0:{String(seconds).padStart(2, "0")} MAX</output>
               </div>
               <div className="field">
                 <label htmlFor="llm">Brain</label>

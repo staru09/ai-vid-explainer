@@ -8,6 +8,7 @@ import sqlite3
 import time
 import traceback
 import wave
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -35,10 +36,15 @@ SCENE_GAP_S = 0.7  # silence after each scene, covers the camera pan
 
 # ---------- jobs (sqlite) ----------
 
+@contextmanager
 def db():
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
-    return c
+    try:
+        yield c
+        c.commit()
+    finally:
+        c.close()
 
 
 def init_db():
@@ -49,13 +55,19 @@ def init_db():
             c.execute("ALTER TABLE jobs ADD COLUMN style TEXT DEFAULT 'whiteboard'")  # databases from before styles
         except sqlite3.OperationalError:
             pass
+        try:
+            c.execute("ALTER TABLE jobs ADD COLUMN seconds INT")
+        except sqlite3.OperationalError:
+            pass
+        c.execute("UPDATE jobs SET seconds=minutes*60 WHERE seconds IS NULL AND minutes IS NOT NULL")
         c.execute("UPDATE jobs SET status='error', error='interrupted (server restarted)' WHERE status IN ('queued','running')")
 
 
-def create_job(job_id, url, minutes, llm, style="whiteboard"):
+def create_job(job_id, url, seconds, llm, style="whiteboard"):
     with db() as c:
-        c.execute("INSERT INTO jobs (id, created_at, url, minutes, llm, status, step, progress, style) "
-                  "VALUES (?,?,?,?,?,'queued','Queued',0,?)", (job_id, time.time(), url, minutes, llm, style))
+        c.execute("INSERT INTO jobs (id, created_at, url, minutes, seconds, llm, status, step, progress, style) "
+                  "VALUES (?,?,?,?,?,?,'queued','Queued',0,?)",
+                  (job_id, time.time(), url, max(1, round(seconds / 60)), seconds, llm, style))
 
 
 def update_job(job_id, **fields):
@@ -98,9 +110,11 @@ def extract(pdf):
 
 # ---------- script ----------
 
-def budget(minutes):
-    """(total narration words, number of scenes) for a target length: ~20s scenes."""
-    return WPM * minutes, max(3, round(minutes * 3))
+def budget(seconds):
+    """(total narration words, number of scenes) for a target length of at most 30s."""
+    seconds = min(30, max(15, int(seconds)))
+    words = max(20, round(WPM * seconds / 60))
+    return words, 1 if seconds < 20 else 2
 
 
 INKS = ["black", "red", "blue", "green", "orange", "purple", "gray"]
@@ -199,12 +213,37 @@ ICONS: """ + ", ".join(ICONS) + """
 
 Headings are at most 5 words. The title names the paper's idea in plain words."""
 
+INFO_SYSTEM = """You write a 15-30 second animated infographic about a research paper: a few big numbers, bars and icons \
+that build while a narrator speaks. One clear story, faithful to the paper, never invent results.
 
-def prompt(text, minutes, images=True):
-    words, n = budget(minutes)
+AUDIENCE: curious non-experts. Short sentences, under 16 words. No markdown, citations, equations or parentheses.
+
+STORY
+- Scene 1: the problem and the paper's big idea, with one real number if the paper has one.
+- Scene 2 (if asked): the headline result as a comparison or chart, then the takeaway.
+
+NARRATION: 2 beats per scene. Each beat is one sentence. The visual for that beat appears while it is spoken.
+
+VISUALS: kind must be "board". Lay elements on a 1000 x 560 canvas. Every element has every field; use 0, "" or "none" \
+for unused fields. Prefer:
+- text with size 56-88 for a headline number such as 92 or 3.4x (the renderer counts it up)
+- rect with a fill, used as a bar: taller h means a larger value, label under it with a short text
+- icon for the concrete thing, 90-140 px, optional fill
+- arrow between two bars or steps
+- at most 10 elements per scene, 3 colours, nothing overlapping
+Set image_prompt to "". Headings at most 4 words.
+
+ICONS: """ + ", ".join(ICONS) + """
+
+The title names the paper's idea in plain words."""
+
+
+def prompt(text, seconds, images=True):
+    words, n = budget(seconds)
     images = (f"Use kind \"image\" for at most {n // 4} scenes; all others are board."
               if images and os.getenv("OPENAI_API_KEY") else "Use only kind \"board\".")
     return f"""Write exactly {n} scenes with about {words} words of narration in total (about {words // n} per scene).
+The video is {seconds} seconds. Keep it tight.
 {images}
 
 <paper>
@@ -233,8 +272,10 @@ def ask(llm, system, user, schema):
     return json.loads(r.choices[0].message.content)
 
 
-def script(text, minutes, llm, images=True):
-    return ask(llm, SYSTEM, prompt(text, minutes, images), SCHEMA)
+def script(text, seconds, llm, style="whiteboard"):
+    if style == "infographic":
+        return ask(llm, INFO_SYSTEM, prompt(text, seconds, images=False), SCHEMA)
+    return ask(llm, SYSTEM, prompt(text, seconds, images=style == "whiteboard"), SCHEMA)
 
 # ---------- voice + visuals ----------
 
@@ -272,7 +313,7 @@ def image(prompt_text):
 
 # ---------- job ----------
 
-def run(job_id, url, minutes, llm, style="whiteboard"):
+def run(job_id, url, seconds, llm, style="whiteboard"):
     out = OUT / job_id
     out.mkdir(parents=True, exist_ok=True)
     try:
@@ -281,7 +322,7 @@ def run(job_id, url, minutes, llm, style="whiteboard"):
         if len(text.strip()) < 500:
             raise ValueError("Could not extract text from this PDF (scanned?)")
         update_job(job_id, step="Writing script", progress=0.08)
-        s = script(text, minutes, llm, images=style == "whiteboard")
+        s = script(text, seconds, llm, style)
         update_job(job_id, title=s["title"])
         (out / "script.json").write_text(json.dumps(s, indent=2))
         scenes, clips, n = [], [], len(s["scenes"])
@@ -297,7 +338,7 @@ def run(job_id, url, minutes, llm, style="whiteboard"):
                 durs.append(wav_seconds(wav) + gap)
             if style == "manim":
                 visual = beats
-            elif sc["kind"] == "image" and sc["image_prompt"] and os.getenv("OPENAI_API_KEY"):
+            elif style != "infographic" and sc["kind"] == "image" and sc["image_prompt"] and os.getenv("OPENAI_API_KEY"):
                 visual = ("image", image(sc["image_prompt"]))
             else:
                 visual = ("board", sc["elements"])
@@ -311,7 +352,8 @@ def run(job_id, url, minutes, llm, style="whiteboard"):
             if cards:
                 print(f"{job_id}: scenes {[i + 1 for i in cards]} fell back to narration cards")
         else:
-            render.render_video(scenes, out / "audio.wav", out / "video.mp4", progress=lambda i, k: update_job(
+            look = "infographic" if style == "infographic" else "whiteboard"
+            render.render_video(scenes, out / "audio.wav", out / "video.mp4", look=look, progress=lambda i, k: update_job(
                 job_id, step=f"Rendering scene {i + 1}/{k}", progress=0.6 + 0.4 * i / k))
         update_job(job_id, status="done", step="Done", progress=1.0)
     except Exception as e:
