@@ -1,0 +1,7 @@
+{
+  "name": "video-generation-harness",
+  "private": true,
+  "type": "module",
+  "scripts": { "video": "node harness.mjs" },
+  "dependencies": { "playwright": "1.66.1" }
+}

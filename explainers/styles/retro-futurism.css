@@ -1,0 +1,46 @@
+/* Retro-futurism: 1980s "future" — night-sky violet, sunset gradient headings, neon cyan and
+   magenta, a perspective grid on the horizon, glowing rounded panels, mono labels.
+   Load after base.css. Paths assume this file sits in explainers/styles/. */
+@font-face { font-family: Archivo; font-weight: 800; src: url(../../fonts/archivo-latin-800-normal.woff2); }
+
+:root {
+  --ink: #f4f0ff; --text: #ddd6ff; --muted: #a59fd0; --rule: rgba(63, 240, 255, .35); --rule-strong: rgba(63, 240, 255, .6);
+  --teal: #3ff0ff; --teal-tint: rgba(63, 240, 255, .12); --link: #3ff0ff; --fig: #1a1238;
+  --paper: #120c2c; --card: rgba(30, 20, 70, .85);
+  --blue: rgba(63, 160, 255, .2); --pink: rgba(255, 79, 163, .2); --green: rgba(80, 255, 170, .16); --yellow: rgba(255, 179, 71, .2); --hi: rgba(255, 79, 163, .45);
+  --sunset: linear-gradient(180deg, #ffd36e 0%, #ff8a4c 45%, #ff4fa3 100%);
+  --mono: "Liberation Mono", ui-monospace, monospace;
+}
+body { color: var(--ink); }
+.slide, .slide.blue, .slide.pink, .slide.green, .slide.yellow {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 79, 163, .22) 0 2px, transparent 2px 90px) bottom / 100% 32% no-repeat,
+    repeating-linear-gradient(0deg, rgba(255, 79, 163, .22) 0 2px, transparent 2px 46px) bottom / 100% 32% no-repeat,
+    radial-gradient(120% 60% at 50% 70%, #3a1360 0%, transparent 70%),
+    linear-gradient(180deg, #0b0820 0%, #120c2c 55%, #26103f 100%);
+}
+.pill { font-family: var(--mono); color: var(--teal); font-weight: 700; font-size: 24px; letter-spacing: .22em; text-shadow: 0 0 12px rgba(63, 240, 255, .7); }
+.pill::before { content: "▸ "; }
+h1, h2 { font-family: Archivo, var(--sans); font-weight: 800; letter-spacing: -0.02em; background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255, 79, 163, .35)); }
+h3 { color: var(--ink); }
+.lede, p, li { color: var(--text); }
+b, strong { color: #fff; }
+code, .mono { color: var(--teal); }
+.label { font-family: var(--mono); color: var(--teal); letter-spacing: .16em; }
+
+.card, .link { background: var(--card); border: 2px solid var(--rule-strong); border-radius: 16px; box-shadow: 0 0 28px rgba(63, 240, 255, .25), inset 0 0 22px rgba(63, 240, 255, .08); }
+.box { background: rgba(255, 255, 255, .04); border: 2px solid var(--rule-strong); border-radius: 10px; color: var(--ink); }
+.tag { background: transparent; border: 1.5px solid #ff4fa3; border-radius: 999px; color: #ffb3d6; }
+.ink-bg { background: #ff4fa3; color: #12001f; }
+.arrow { color: #ff4fa3; text-shadow: 0 0 12px rgba(255, 79, 163, .8); }
+ol.steps li .n { background: transparent; border: 2px solid #ff4fa3; color: #ffb3d6; box-shadow: 0 0 14px rgba(255, 79, 163, .55); font-family: var(--mono); }
+.foot { border-top: 1px solid var(--rule); color: var(--muted); font-family: var(--mono); font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
+.link .url { color: var(--teal); }
+
+/* Old SVGs draw in #111 on white: flip to neon on dark. */
+svg [stroke="#111"], svg [stroke="#000"] { stroke: var(--ink); }
+svg [fill="#111"], svg [fill="#000"], svg text:not([fill]) { fill: var(--ink); }
+svg [fill="#fff"], svg [fill="white"] { fill: var(--fig); }
+th, td { color: var(--ink); }
+/* Inline white panels (often around SVG charts) would hide light line work. */
+[style*="background:#fff"], [style*="background: #fff"], [style*="background:white"], [style*="background: white"] { background: var(--card) !important; }

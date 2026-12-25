@@ -1,0 +1,137 @@
+[
+  {
+    "slug": "prompting",
+    "name": "Prompting",
+    "area": "Effective AI usage"
+  },
+  {
+    "slug": "ai-workflows",
+    "name": "AI for Work & Study",
+    "area": "Effective AI usage"
+  },
+  {
+    "slug": "ai-engineering",
+    "name": "AI Engineering",
+    "area": "Applied AI"
+  },
+  {
+    "slug": "agents",
+    "name": "Agents",
+    "area": "Applied AI"
+  },
+  {
+    "slug": "retrieval",
+    "name": "Retrieval & RAG",
+    "area": "Applied AI"
+  },
+  {
+    "slug": "evals",
+    "name": "Evals",
+    "area": "Applied AI"
+  },
+  {
+    "slug": "nlp",
+    "name": "Language & Sequences",
+    "area": "LLMs"
+  },
+  {
+    "slug": "architectures",
+    "name": "Architectures",
+    "area": "LLMs"
+  },
+  {
+    "slug": "training",
+    "name": "Training & Fine-tuning",
+    "area": "LLMs"
+  },
+  {
+    "slug": "rl-post-training",
+    "name": "RL & Post-training",
+    "area": "LLMs"
+  },
+  {
+    "slug": "reasoning",
+    "name": "Reasoning",
+    "area": "LLMs"
+  },
+  {
+    "slug": "scaling",
+    "name": "Scaling & Theory",
+    "area": "LLMs"
+  },
+  {
+    "slug": "deep-learning",
+    "name": "Deep Learning",
+    "area": "Deep Learning"
+  },
+  {
+    "slug": "generative",
+    "name": "Generative Models",
+    "area": "Deep Learning"
+  },
+  {
+    "slug": "multimodal",
+    "name": "Multimodal",
+    "area": "Deep Learning"
+  },
+  {
+    "slug": "classical-ml",
+    "name": "Classical ML",
+    "area": "Machine Learning"
+  },
+  {
+    "slug": "linear-algebra",
+    "name": "Linear Algebra",
+    "area": "Math"
+  },
+  {
+    "slug": "calculus",
+    "name": "Calculus",
+    "area": "Math"
+  },
+  {
+    "slug": "probability",
+    "name": "Probability & Statistics",
+    "area": "Math"
+  },
+  {
+    "slug": "optimisation",
+    "name": "Optimisation",
+    "area": "Math"
+  },
+  {
+    "slug": "information-theory",
+    "name": "Information Theory",
+    "area": "Math"
+  },
+  {
+    "slug": "game-theory",
+    "name": "Game Theory",
+    "area": "Math"
+  },
+  {
+    "slug": "alignment",
+    "name": "Alignment",
+    "area": "Alignment & Safety"
+  },
+  {
+    "slug": "ai-security",
+    "name": "AI Security",
+    "area": "Alignment & Safety"
+  },
+  {
+    "slug": "interpretability",
+    "name": "Interpretability",
+    "area": "Interpretability"
+  },
+  {
+    "slug": "inference",
+    "name": "Inference & Systems",
+    "area": "Inference & Systems"
+  },
+  {
+    "slug": "hardware",
+    "name": "Hardware",
+    "area": "Inference & Systems"
+  }
+]

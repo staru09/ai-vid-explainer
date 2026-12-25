@@ -1,0 +1,31 @@
+/* Swiss (International Typographic Style): white paper, black type, one signal red, a heavy top bar,
+   flush-left grid, big tight Helvetica-style headings, square numbered markers, rules instead of boxes.
+   Load after base.css. */
+:root {
+  --ink: #000; --text: #1a1a1a; --muted: #555; --rule: #000; --rule-strong: #000;
+  --teal: #e30613; --teal-tint: #fde7e8; --link: #000; --fig: #f2f2f2;
+  --paper: #fff; --blue: #f2f2f2; --pink: #fde7e8; --green: #f2f2f2; --yellow: #f2f2f2; --hi: #e30613;
+  --sans: "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; --ui: var(--sans); --body: var(--sans);
+}
+.slide, .slide.blue, .slide.pink, .slide.green, .slide.yellow { background: var(--paper); padding-top: 96px; }
+.slide::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 24px; background: var(--ink); }
+.slide.pink::before, .slide.yellow::before { background: var(--teal); }
+
+.pill { color: var(--teal); font-weight: 700; font-size: 26px; letter-spacing: .04em; text-transform: uppercase; }
+h1 { font-weight: 700; font-size: 104px; line-height: .98; letter-spacing: -0.045em; }
+h2 { font-weight: 700; font-size: 70px; line-height: 1.02; letter-spacing: -0.035em; }
+.lede { color: var(--ink); font-size: 40px; line-height: 1.3; }
+p, li { color: var(--text); }
+
+.card, .link { background: transparent; border: 0; border-top: 6px solid var(--ink); border-radius: 0; padding: 22px 0 0; box-shadow: none; }
+.box { background: #fff; border: 3px solid var(--ink); border-radius: 0; }
+.tag { border: 0; border-radius: 0; background: var(--ink); color: #fff; }
+.ink-bg { background: var(--teal); color: #fff; }
+.label { color: var(--ink); letter-spacing: .06em; }
+.arrow { color: var(--teal); }
+ol.steps li .n { border: 0; border-radius: 0; background: var(--teal); color: #fff; font-size: 30px; }
+.foot { border-top: 3px solid var(--ink); color: var(--ink); font-weight: 700; letter-spacing: 0; }
+.foot .hint { color: var(--teal); text-transform: uppercase; }
+.link .url { color: var(--ink); }
+
+svg :is(rect, circle, ellipse, polygon, g)[stroke="#111"] { stroke: #000; }

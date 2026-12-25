@@ -1,0 +1,36 @@
+/* Neo-brutalist: safetygram's original look. Cream paper, pastel slide tints, thick ink borders,
+   hard offset shadows, yellow highlights, Archivo headings over Literata body text.
+   Load after base.css. Paths assume this file sits in explainers/styles/. */
+@font-face { font-family: Archivo; font-weight: 500; src: url(../../fonts/archivo-latin-500-normal.woff2); }
+@font-face { font-family: Archivo; font-weight: 700; src: url(../../fonts/archivo-latin-700-normal.woff2); }
+@font-face { font-family: Archivo; font-weight: 800; src: url(../../fonts/archivo-latin-800-normal.woff2); }
+@font-face { font-family: Literata; font-weight: 400; src: url(../../fonts/literata-latin-400-normal.woff2); }
+@font-face { font-family: Literata; font-weight: 600; src: url(../../fonts/literata-latin-600-normal.woff2); }
+
+:root {
+  --ink: #111; --text: #111; --muted: #444; --rule: #111; --rule-strong: #111;
+  --teal: #111; --teal-tint: #ffd23f; --link: #111; --fig: #faf7f0;
+  --paper: #faf7f0; --blue: #dbeafe; --pink: #fde2e4; --green: #e9f5db; --yellow: #ffe8a3; --hi: #ffd23f;
+  --sans: Archivo, system-ui, sans-serif; --ui: var(--sans); --body: Literata, Georgia, serif; --mono: "Liberation Mono", monospace;
+}
+.slide.blue { background: var(--blue); } .slide.pink { background: var(--pink); }
+.slide.green { background: var(--green); } .slide.yellow { background: var(--yellow); }
+
+.pill { background: #fff; border: 3px solid var(--ink); color: var(--ink); font-weight: 700; font-size: 26px; padding: 6px 16px; letter-spacing: .02em; text-transform: none; }
+h1 { font-weight: 800; line-height: 1.02; letter-spacing: -0.03em; }
+h2 { font-weight: 800; line-height: 1.06; letter-spacing: -0.02em; }
+.lede, p, li { font-family: var(--body); color: var(--ink); }
+b, strong { font-weight: 600; }
+
+.card { border: 4px solid var(--ink); border-radius: 0; box-shadow: 10px 10px 0 var(--ink); }
+.box { border: 3px solid var(--ink); border-radius: 0; }
+.tag { border: 2px solid var(--ink); border-radius: 0; }
+.arrow { font-weight: 800; color: var(--ink); }
+ol.steps li .n { border: 3px solid var(--ink); border-radius: 0; background: var(--hi); color: var(--ink); font-weight: 800; font-size: 30px; }
+.foot { border-top: 3px dashed var(--ink); font-weight: 800; font-size: 28px; color: var(--ink); letter-spacing: 0; }
+.foot .hint { font-weight: 700; letter-spacing: 0; }
+.link { border: 4px solid var(--ink); border-radius: 0; box-shadow: 8px 8px 0 var(--ink); }
+.link .url { color: var(--ink); }
+
+svg text:not([font-family*="Mono"]) { font-family: Archivo, sans-serif; }
+svg :is(rect, circle, ellipse, polygon, g)[stroke="#111"] { stroke: #111; }

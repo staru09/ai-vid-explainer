@@ -1,0 +1,73 @@
+/* Shared design for explainer slides. Each <section class="slide"> renders to one 1080x1350 PNG.
+   Look: Distill-style figure page (white, system sans, hairline rules, teal accent). */
+:root {
+  /* Distill palette */
+  --ink: #151515; --text: #33383b; --muted: #586065; --rule: #dce1e2; --rule-strong: #c3cbce;
+  --teal: #126b63; --teal-tint: #e6f2f0; --link: #004276; --fig: #f3f7f6;
+  /* Old names, remapped so inline styles that use them adapt. */
+  --paper: #fff;
+  --yellow: #e6f2f0; --blue: #e1ebf7; --pink: #f8e3e5; --green: #e5f0da; --hi: #a8d5cd;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui: var(--sans); --body: var(--sans); --mono: ui-monospace, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #888; font-family: var(--sans); color: var(--ink); }
+
+.slide {
+  width: 1080px; height: 1350px; overflow: hidden; position: relative;
+  background: var(--paper); padding: 64px 72px 56px;
+  display: flex; flex-direction: column; gap: 36px;
+  margin-bottom: 40px; /* preview spacing only; screenshots clip to the element */
+}
+/* Old slide tints (blue/pink/green/yellow) all become one faint figure tint. */
+.slide.blue, .slide.pink, .slide.green, .slide.yellow { background: var(--fig); }
+
+/* Centre the content block between the header and the footer (free space splits evenly). */
+.slide > .top + * { margin-top: auto; }
+
+/* Header row: kicker label left. */
+.top { display: flex; justify-content: space-between; align-items: center; }
+.pill { color: var(--muted); font-weight: 400; font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }
+
+h1 { font-weight: 700; font-size: 92px; line-height: 1.05; letter-spacing: -0.035em; color: var(--ink); }
+h2 { font-weight: 700; font-size: 64px; line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); }
+h3 { font-weight: 700; font-size: 34px; line-height: 1.2; letter-spacing: -0.01em; }
+.lede { font-size: 38px; line-height: 1.42; color: var(--text); }
+p, li { font-size: 31px; line-height: 1.45; color: var(--text); }
+.small { font-size: 26px; }
+b, strong { font-weight: 700; color: var(--ink); }
+code, .mono { font-family: var(--mono); font-weight: 700; }
+
+/* Building blocks */
+.card { background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: 28px 32px; }
+.box { background: #fff; border: 1px solid var(--rule-strong); border-radius: 4px; padding: 14px 18px; font-weight: 700; font-size: 28px; text-align: center; color: var(--ink); }
+.blue-bg { background: var(--blue); } .pink-bg { background: var(--pink); } .green-bg { background: var(--green); }
+.yellow-bg { background: var(--yellow); } .hi-bg { background: var(--hi); } .ink-bg { background: var(--ink); color: #fff; }
+.ink-bg p, .ink-bg li, .ink-bg b, .ink-bg strong { color: inherit; }
+.row { display: flex; gap: 20px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 20px; }
+.grow { flex: 1; }
+.arrow { font-weight: 700; font-size: 44px; line-height: 1; flex: none; color: var(--teal); }
+.label { font-weight: 700; font-size: 22px; text-transform: uppercase; letter-spacing: .08em; }
+.tag { display: inline-block; border: 1px solid var(--rule-strong); border-radius: 3px; background: #fff; font-weight: 700; font-size: 22px; padding: 2px 10px; }
+
+/* Numbered points */
+ol.steps { list-style: none; display: flex; flex-direction: column; gap: 22px; }
+ol.steps li { display: flex; gap: 22px; align-items: flex-start; }
+ol.steps li .n { flex: none; width: 56px; height: 56px; border: 1px solid var(--teal); border-radius: 50%; background: var(--teal-tint); color: var(--teal);
+  font-family: var(--sans); font-weight: 700; font-size: 28px; display: flex; align-items: center; justify-content: center; }
+
+/* Footer: wordmark left, hint right. Pushed to the bottom. */
+.foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center;
+  border-top: 1px solid var(--rule); padding-top: 20px; font-weight: 400; font-size: 26px; letter-spacing: -.01em; color: var(--muted); }
+.foot .hint { font-size: 24px; letter-spacing: .04em; }
+
+/* Last slide: links */
+.link { background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: 22px 28px; }
+.link .what { font-weight: 700; font-size: 26px; margin-bottom: 8px; }
+.link .url { font-family: var(--mono); font-weight: 700; font-size: 30px; word-break: break-all; color: var(--link); }
+
+/* SVG labels used the old Archivo face via attributes; CSS beats presentation attributes. */
+svg text:not([font-family*="Mono"]) { font-family: var(--sans); }
+/* Soften the old black outlines on SVG shapes (axes and curves stay ink). */
+svg :is(rect, circle, ellipse, polygon, g)[stroke="#111"] { stroke: #7d878b; }

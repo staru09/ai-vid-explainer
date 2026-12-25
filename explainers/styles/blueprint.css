@@ -1,0 +1,51 @@
+/* Blueprint: an engineering drawing. Cyanotype blue paper with a fine and a major grid, white
+   line work, mono annotations, square panels with corner ticks, dimension-style labels.
+   Good for systems, hardware and math. Load after base.css. */
+:root {
+  --ink: #ffffff; --text: #dbe8ff; --muted: #9fbbe6; --rule: rgba(255, 255, 255, .45); --rule-strong: rgba(255, 255, 255, .8);
+  --teal: #ffffff; --teal-tint: rgba(255, 255, 255, .1); --link: #ffe58a; --fig: #164a8a;
+  --paper: #0f3b73; --card: rgba(9, 40, 82, .6);
+  --blue: rgba(130, 190, 255, .22); --pink: rgba(255, 150, 170, .22); --green: rgba(150, 255, 200, .18); --yellow: rgba(255, 229, 138, .22); --hi: rgba(255, 229, 138, .4);
+  --mono: "Liberation Mono", ui-monospace, monospace;
+}
+body { color: var(--ink); }
+.slide, .slide.blue, .slide.pink, .slide.green, .slide.yellow {
+  background:
+    linear-gradient(rgba(255, 255, 255, .16) 2px, transparent 2px) 0 0 / 216px 216px,
+    linear-gradient(90deg, rgba(255, 255, 255, .16) 2px, transparent 2px) 0 0 / 216px 216px,
+    linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px) 0 0 / 27px 27px,
+    linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px) 0 0 / 27px 27px,
+    var(--paper);
+}
+/* Title block border, like a drawing sheet. */
+.slide::after { content: ""; position: absolute; inset: 24px; border: 2px solid var(--rule); pointer-events: none; }
+
+.pill { font-family: var(--mono); color: var(--link); font-weight: 700; font-size: 24px; letter-spacing: .14em; text-transform: uppercase; }
+.pill::before { content: "FIG. "; color: var(--muted); }
+h1, h2 { color: #fff; font-weight: 700; letter-spacing: -0.02em; }
+h3 { color: #fff; }
+.lede, p, li { color: var(--text); }
+b, strong { color: #fff; }
+code, .mono { color: var(--link); }
+.label { font-family: var(--mono); color: var(--muted); letter-spacing: .14em; }
+
+.card, .link, .box { background: var(--card); border: 2px solid var(--rule-strong); border-radius: 0; box-shadow: none; color: var(--ink); position: relative; }
+.card::before, .link::before { content: ""; position: absolute; inset: -9px; pointer-events: none;
+  background:
+    linear-gradient(#fff, #fff) top left / 18px 2px no-repeat, linear-gradient(#fff, #fff) top left / 2px 18px no-repeat,
+    linear-gradient(#fff, #fff) bottom right / 18px 2px no-repeat, linear-gradient(#fff, #fff) bottom right / 2px 18px no-repeat; }
+.box { font-family: var(--mono); }
+.tag { background: transparent; border: 1.5px dashed var(--rule-strong); border-radius: 0; color: var(--ink); font-family: var(--mono); }
+.ink-bg { background: #fff; color: var(--paper); }
+.arrow { color: var(--link); }
+ol.steps li .n { background: transparent; border: 2px solid #fff; color: #fff; font-family: var(--mono); }
+.foot { border-top: 1px dashed var(--rule); color: var(--muted); font-family: var(--mono); font-size: 22px; letter-spacing: .12em; text-transform: uppercase; }
+.link .url { color: var(--link); }
+
+/* Old SVGs draw in #111 on white: switch to white line work. */
+svg [stroke="#111"], svg [stroke="#000"] { stroke: #fff; }
+svg [fill="#111"], svg [fill="#000"], svg text:not([fill]) { fill: #fff; }
+svg [fill="#fff"], svg [fill="white"] { fill: var(--fig); }
+th, td { color: var(--ink); }
+/* Inline white panels (often around SVG charts) would hide light line work. */
+[style*="background:#fff"], [style*="background: #fff"], [style*="background:white"], [style*="background: white"] { background: var(--card) !important; }
